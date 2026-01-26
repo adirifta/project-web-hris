@@ -5,46 +5,29 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Attendance\CheckInRequest;
 use App\Http\Resources\AttendanceResource;
+use App\Models\Attendance;
 use App\Services\AttendanceService;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AttendanceController extends Controller
 {
-    private AttendanceService $attendanceService;
+    use AuthorizesRequests;
 
-    public function __construct(AttendanceService $attendanceService)
-    {
-        $this->attendanceService = $attendanceService;
-    }
+    public function __construct(
+        private AttendanceService $attendanceService
+    ){}
 
     public function index(Request $request): JsonResponse
     {
-        // Only HR/Superadmin can access
-        $user = Auth::user();
-        if (!$user->isHR() && !$user->isSuperAdmin()) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
+        $this->authorize('viewAny', Attendance::class);
 
         $filters = $request->only(['date', 'department_id', 'status']);
-        $perPage = $request->get('per_page', 15);
+        $perPage = $request->integer('per_page', 15);
 
-        // Get all attendances with filters
-        $attendances = \App\Models\Attendance::with('user')
-            ->when(isset($filters['date']), function ($query) use ($filters) {
-                $query->whereDate('date', $filters['date']);
-            })
-            ->when(isset($filters['department_id']), function ($query) use ($filters) {
-                $query->whereHas('user', function ($q) use ($filters) {
-                    $q->where('department_id', $filters['department_id']);
-                });
-            })
-            ->when(isset($filters['status']), function ($query) use ($filters) {
-                $query->where('status', $filters['status']);
-            })
-            ->orderBy('date', 'desc')
-            ->paginate($perPage);
+        $attendances = $this->attendanceService->getAttendances($filters, $perPage);
 
         return response()->json([
             'data' => AttendanceResource::collection($attendances),

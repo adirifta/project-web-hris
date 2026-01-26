@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reimbursement\StoreReimbursementRequest;
 use App\Http\Resources\ReimbursementResource;
+use App\Models\Reimbursement;
 use App\Services\ReimbursementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,12 +13,9 @@ use Illuminate\Support\Facades\Auth;
 
 class ReimbursementController extends Controller
 {
-    private ReimbursementService $reimbursementService;
-
-    public function __construct(ReimbursementService $reimbursementService)
-    {
-        $this->reimbursementService = $reimbursementService;
-    }
+    public function __construct(
+        private ReimbursementService $reimbursementService
+    ){}
 
     public function index(Request $request): JsonResponse
     {
@@ -137,6 +135,20 @@ class ReimbursementController extends Controller
 
     public function uploadReceipt(int $id, Request $request): JsonResponse
     {
+        $reimbursement = Reimbursement::findOrFail($id);
+
+        // Policy check
+        if (Auth::user()->cannot('uploadReceipt', $reimbursement)) {
+            return response()->json([
+                'message' => 'Unauthorized',
+                'errors' => [
+                    'reimbursement' => [
+                        'Anda tidak memiliki izin untuk mengunggah bukti untuk reimbursement ini.'
+                    ]
+                ]
+            ], 403);
+        }
+
         $request->validate([
             'receipt' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120'
         ]);

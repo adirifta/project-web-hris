@@ -121,7 +121,10 @@ const handleLogin = async () => {
       life: 3000
     })
 
-    router.push('/')
+    // Redirect berdasarkan role user
+    const userRole = authStore.user?.role
+    const redirectPath = getDashboardPathByRole(userRole)
+    router.push(redirectPath)
   } catch (err) {
     error.value = err.response?.data?.message || 'Login failed. Please check your credentials.'
 
@@ -133,6 +136,22 @@ const handleLogin = async () => {
     })
   } finally {
     loading.value = false
+  }
+}
+
+// Fungsi yang sama dengan di router
+function getDashboardPathByRole(role) {
+  switch (role) {
+    case 'superadmin':
+      return '/superadmin'
+    case 'hr':
+      return '/hr'
+    case 'finance':
+      return '/finance'
+    case 'worker':
+      return '/worker'
+    default:
+      return '/'
   }
 }
 </script>

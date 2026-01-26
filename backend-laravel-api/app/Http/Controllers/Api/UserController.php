@@ -12,17 +12,27 @@ use Illuminate\Http\Request;
 
 class UserController extends Controller
 {
-    private UserService $userService;
-
-    public function __construct(UserService $userService)
-    {
-        $this->userService = $userService;
-    }
+    public function __construct(
+        private UserService $userService
+    ){}
 
     public function index(Request $request): JsonResponse
     {
         $perPage = $request->get('per_page', 15);
-        $users = $this->userService->getPaginatedUsers($perPage);
+
+        $filters = [
+            'search' => $request->get('search'),
+            'role' => $request->get('role'),
+            'department_id' => $request->get('department_id'),
+            'status' => $request->get('status'),
+        ];
+
+        // Jika ada filter, gunakan method filterUsers
+        if ($this->hasFilters($filters)) {
+            $users = $this->userService->filterUsers($filters, $perPage);
+        } else {
+            $users = $this->userService->getPaginatedUsers($perPage);
+        }
 
         return response()->json([
             'data' => UserResource::collection($users),
@@ -31,6 +41,39 @@ class UserController extends Controller
                 'per_page' => $users->perPage(),
                 'current_page' => $users->currentPage(),
                 'last_page' => $users->lastPage(),
+            ]
+        ]);
+    }
+
+    public function filter(Request $request): JsonResponse
+    {
+        $request->validate([
+            'search' => 'nullable|string|max:255',
+            'role' => 'nullable|string',
+            'department_id' => 'nullable|integer|exists:departments,id',
+            'status' => 'nullable|string|in:active,inactive',
+            'per_page' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        $perPage = $request->get('per_page', 15);
+
+        $filters = [
+            'search' => $request->get('search'),
+            'role' => $request->get('role'),
+            'department_id' => $request->get('department_id'),
+            'status' => $request->get('status'),
+        ];
+
+        $users = $this->userService->filterUsers($filters, $perPage);
+
+        return response()->json([
+            'data' => UserResource::collection($users),
+            'meta' => [
+                'total' => $users->total(),
+                'per_page' => $users->perPage(),
+                'current_page' => $users->currentPage(),
+                'last_page' => $users->lastPage(),
+                'filters_applied' => array_filter($filters)
             ]
         ]);
     }
@@ -62,19 +105,19 @@ class UserController extends Controller
 
     public function update(UpdateUserRequest $request, int $id): JsonResponse
     {
-        $updated = $this->userService->updateUser($id, $request->validated());
+        $user = $this->userService->getUserById($id);
 
-        if (!$updated) {
+        if (!$user) {
             return response()->json([
                 'message' => 'User not found'
             ], 404);
         }
 
-        $user = $this->userService->getUserById($id);
+        $user = $this->userService->updateUser($id, $request->validated());
 
         return response()->json([
             'message' => 'User updated successfully',
-            'data' => new UserResource($user)
+            'data' => new UserResource($user),
         ]);
     }
 
@@ -100,5 +143,12 @@ class UserController extends Controller
         return response()->json([
             'data' => UserResource::collection($users)
         ]);
+    }
+
+    private function hasFilters(array $filters): bool
+    {
+        return !empty(array_filter($filters, function($value) {
+            return $value !== null && $value !== '';
+        }));
     }
 }

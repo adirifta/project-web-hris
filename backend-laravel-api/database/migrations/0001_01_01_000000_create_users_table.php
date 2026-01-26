@@ -18,7 +18,6 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('role', 50)->default('employee');
-            $table->string('employee_id')->nullable()->unique();
             $table->foreignId('department_id')->nullable();
             $table->foreignId('position_id')->nullable();
             $table->string('phone')->nullable();

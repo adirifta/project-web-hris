@@ -123,7 +123,7 @@
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <template v-if="authStore.user?.role === 'worker' && leave.status === 'pending'">
                     <button
-                      @click="cancelLeave(leave.id)"
+                      @click="cancelLeave(leave)"
                       class="text-red-600 hover:text-red-900"
                       title="Cancel"
                     >
@@ -132,14 +132,14 @@
                   </template>
                   <template v-else-if="authStore.user?.role === 'hr' && leave.status === 'pending'">
                     <button
-                      @click="approveLeave(leave.id)"
+                      @click="approveLeave(leave)"
                       class="text-green-600 hover:text-green-900 mr-3"
                       title="Approve"
                     >
                       Approve
                     </button>
                     <button
-                      @click="rejectLeave(leave.id)"
+                      @click="rejectLeave(leave)"
                       class="text-red-600 hover:text-red-900"
                       title="Reject"
                     >
@@ -237,14 +237,30 @@
         </div>
       </div>
     </div>
+
+    <CustomConfirm
+      v-if="confirmDialog.visible"
+      :visible="confirmDialog.visible"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :icon="confirmDialog.icon"
+      :type="confirmDialog.type"
+      :confirm-label="confirmDialog.confirmLabel"
+      :cancel-label="confirmDialog.cancelLabel"
+      :leave-details="confirmDialog.leaveDetails"
+      @confirm="confirmDialog.onConfirm"
+      @cancel="confirmDialog.onCancel"
+      @close="confirmDialog.visible = false"
+    />
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
-import { useToast } from 'primevue/usetoast'
+import CustomConfirm from '@/components/customconfirm/LeavesConfirm.vue'
 import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/services/api'
 import dayjs from 'dayjs'
@@ -357,87 +373,158 @@ const submitLeave = async () => {
   }
 }
 
-const cancelLeave = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to cancel this leave request?',
-    header: 'Confirm Cancellation',
-    icon: 'pi pi-exclamation-triangle',
-    accept: async () => {
-      try {
-        await api.put(`/leaves/${id}/cancel`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Leave request cancelled',
-          life: 3000
-        })
-        fetchLeaves()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to cancel leave request',
-          life: 3000
-        })
-      }
+// State untuk confirm dialog
+const confirmDialog = reactive({
+  visible: false,
+  title: '',
+  message: '',
+  icon: 'pi pi-exclamation-triangle',
+  type: 'warning',
+  confirmLabel: 'Confirm',
+  cancelLabel: 'Cancel',
+  leaveDetails: null,
+  onConfirm: () => {},
+  onCancel: () => {},
+  currentLeaveId: null
+})
+
+const cancelLeave = async (leave) => {
+  confirmDialog.title = 'Confirm Cancellation'
+  confirmDialog.message = 'Are you sure you want to cancel this leave request?'
+  confirmDialog.icon = 'pi pi-exclamation-triangle'
+  confirmDialog.type = 'warning'
+  confirmDialog.confirmLabel = 'Approve'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentLeaveId = leave.id
+
+  confirmDialog.leaveDetails = {
+    employee: leave.user?.name || 'Employee',
+    days: leave.total_days || 0,
+    reason: leave.reason || 'No reason provided',
+    type: leave.type_label || leave.type,
+    dates: `${formatDate(leave.start_date)} - ${formatDate(leave.end_date)}`
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/leaves/${confirmDialog.currentLeaveId}/cancel`)
+      toast.add({
+        severity: 'warning',
+        summary: 'Cancelled',
+        detail: 'Leave request has been cancelled',
+        life: 3000
+      })
+      fetchLeaves()
+    } catch (error) {
+      console.error('Error cancelling leave:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to cancel leave request',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
-const approveLeave = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to approve this leave request?',
-    header: 'Confirm Approval',
-    icon: 'pi pi-check-circle',
-    accept: async () => {
-      try {
-        await api.put(`/leaves/${id}/approve`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Leave request approved',
-          life: 3000
-        })
-        fetchLeaves()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to approve leave request',
-          life: 3000
-        })
-      }
+// Approve
+const approveLeave = async (leave) => {
+  confirmDialog.title = 'Approve Leave Request'
+  confirmDialog.message = 'Are you sure you want to approve this leave request?'
+  confirmDialog.icon = 'pi pi-check-circle'
+  confirmDialog.type = 'success'
+  confirmDialog.confirmLabel = 'Approve'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentLeaveId = leave.id
+
+  confirmDialog.leaveDetails = {
+    employee: leave.user?.name || 'Employee',
+    days: leave.total_days || 0,
+    reason: leave.reason || 'No reason provided',
+    type: leave.type_label || leave.type,
+    dates: `${formatDate(leave.start_date)} - ${formatDate(leave.end_date)}`
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/leaves/${confirmDialog.currentLeaveId}/approve`)
+      toast.add({
+        severity: 'success',
+        summary: 'Approved',
+        detail: 'Leave request has been approved',
+        life: 3000
+      })
+      fetchLeaves()
+    } catch (error) {
+      console.error('Error approving leave:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to approve leave request',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Approval cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
-const rejectLeave = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to reject this leave request?',
-    header: 'Confirm Rejection',
-    icon: 'pi pi-times-circle',
-    rejectLabel: 'Cancel',
-    acceptLabel: 'Reject',
-    accept: async () => {
-      try {
-        await api.put(`/leaves/${id}/reject`, { reason: 'Rejected by HR' })
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Leave request rejected',
-          life: 3000
-        })
-        fetchLeaves()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to reject leave request',
-          life: 3000
-        })
-      }
+// Reject
+const rejectLeave = async (leave) => {
+  confirmDialog.title = 'Reject Leave Request'
+  confirmDialog.message = 'Are you sure you want to reject this leave request?'
+  confirmDialog.icon = 'pi pi-times-circle'
+  confirmDialog.type = 'danger'
+  confirmDialog.confirmLabel = 'Reject'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentLeaveId = leave.id
+
+  confirmDialog.leaveDetails = {
+    employee: leave.user?.name || 'Employee',
+    days: leave.total_days || 0,
+    reason: leave.reason || 'No reason provided',
+    type: leave.type_label || leave.type,
+    dates: `${formatDate(leave.start_date)} - ${formatDate(leave.end_date)}`
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/leaves/${confirmDialog.currentLeaveId}/reject`, {
+        reason: 'Rejected by HR'
+      })
+      toast.add({
+        severity: 'success',
+        summary: 'Rejected',
+        detail: 'Leave request has been rejected',
+        life: 3000
+      })
+      fetchLeaves()
+    } catch (error) {
+      console.error('Error rejecting leave:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to reject leave request',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Rejection cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
 const closeModal = () => {

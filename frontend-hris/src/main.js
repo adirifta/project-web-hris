@@ -8,10 +8,6 @@ import App from './App.vue'
 import router from './router'
 import './style.css'
 
-// PrimeVue Styles
-// import 'primevue/resources/primevue.css'
-// import 'primeicons/primeicons.css'
-
 const app = createApp(App)
 
 app.use(createPinia())

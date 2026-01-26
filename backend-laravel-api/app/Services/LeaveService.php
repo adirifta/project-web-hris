@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\LeaveStatus;
 use App\Interfaces\LeaveRepositoryInterface;
 use App\Models\Leave;
 use App\Models\User;
@@ -120,7 +121,7 @@ class LeaveService
             return false;
         }
 
-        if ($leave->status !== 'pending') {
+        if ($leave->status !== LeaveStatus::PENDING) {
             throw ValidationException::withMessages([
                 'leave' => ['Only pending leaves can be cancelled']
             ]);

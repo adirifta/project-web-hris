@@ -367,12 +367,28 @@
         </div>
       </div>
     </div>
+
+    <CustomConfirm
+      v-if="confirmDialog.visible"
+      :visible="confirmDialog.visible"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :icon="confirmDialog.icon"
+      :type="confirmDialog.type"
+      :confirm-label="confirmDialog.confirmLabel"
+      :cancel-label="confirmDialog.cancelLabel"
+      :user-details="confirmDialog.userDetails"
+      @confirm="confirmDialog.onConfirm"
+      @cancel="confirmDialog.onCancel"
+      @close="confirmDialog.visible = false"
+    />
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, onMounted, reactive } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
+import CustomConfirm from '@/components/customconfirm/UserConfirm.vue'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -465,6 +481,21 @@ const fetchUsers = async () => {
   }
 }
 
+// State untuk confirm dialog
+const confirmDialog = reactive({
+  visible: false,
+  title: '',
+  message: '',
+  icon: 'pi pi-exclamation-triangle',
+  type: 'warning',
+  confirmLabel: 'Confirm',
+  cancelLabel: 'Cancel',
+  userDetails: null,
+  onConfirm: () => {},
+  onCancel: () => {},
+  currentUser: null
+})
+
 const fetchDepartments = async () => {
   try {
     const response = await api.get('/departments')
@@ -520,12 +551,29 @@ const editUser = (user) => {
 }
 
 const confirmDelete = (user) => {
-  confirm.require({
-    message: `Are you sure you want to delete ${user.name}? This action cannot be undone.`,
-    header: 'Confirm Delete',
-    icon: 'pi pi-exclamation-triangle',
-    accept: () => deleteUser(user.id)
-  })
+  confirmDialog.title = 'Confirm Delete'
+  confirmDialog.message = `Are you sure you want to delete '${user.name}'? This action cannot be undone.`
+  confirmDialog.icon = 'pi pi-exclamation-triangle'
+  confirmDialog.type = 'danger'
+  confirmDialog.confirmLabel = 'Delete'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentUser = user
+
+  confirmDialog.userDetails = {
+    user: user.name,
+    email: user.email,
+    role: user.role,
+    department: user.department?.name || 'N/A',
+    position: user.position?.name || 'N/A'
+  }
+  confirmDialog.onConfirm = () => {
+    deleteUser(user)
+    confirmDialog.visible = false
+  }
+  confirmDialog.onCancel = () => {
+    confirmDialog.visible = false
+  }
+  confirmDialog.visible = true
 }
 
 const deleteUser = async (id) => {

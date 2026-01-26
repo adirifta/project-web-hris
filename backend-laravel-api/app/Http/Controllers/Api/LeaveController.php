@@ -13,11 +13,10 @@ use Illuminate\Support\Facades\Auth;
 
 class LeaveController extends Controller
 {
-    private LeaveService $leaveService;
 
-    public function __construct(LeaveService $leaveService) {
-        $this->leaveService = $leaveService;
-    }
+    public function __construct(
+        private LeaveService $leaveService
+    ) {}
 
     public function index(Request $request): JsonResponse
     {

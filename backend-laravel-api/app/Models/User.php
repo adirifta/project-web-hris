@@ -24,7 +24,6 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
-        'employee_id',
         'department_id',
         'position_id',
         'phone',
@@ -104,5 +103,70 @@ class User extends Authenticatable
     public function isWorker(): bool
     {
         return $this->role === UserRole::WORKER;
+    }
+
+     /**
+     * Check if user can manage other users
+     */
+    public function canManageUsers(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR();
+    }
+
+
+    /**
+     * Check if user can manage departments
+     */
+    public function canManageDepartments(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR();
+    }
+
+    /**
+     * Check if user can manage positions
+     */
+    public function canManagePositions(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR();
+    }
+
+    /**
+     * Check if user can approve leaves
+     */
+    public function canApproveLeaves(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR();
+    }
+
+    /**
+     * Check if user can approve reimbursements
+     */
+    public function canApproveReimbursements(): bool
+    {
+        return $this->isSuperAdmin() || $this->isFinance();
+    }
+
+    /**
+     * Check if user can view all attendances
+     */
+    public function canViewAllAttendances(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR();
+    }
+
+    /**
+     * Check if user can view all leaves
+     */
+    public function canViewAllLeaves(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR();
+    }
+
+    /**
+     * Check if user can view all reimbursements
+     */
+    public function canViewAllReimbursements(): bool
+    {
+        return $this->isSuperAdmin() || $this->isHR() || $this->isFinance();
     }
 }

@@ -31,6 +31,9 @@ class AttendanceResource extends JsonResource
                     'id' => $this->user->id,
                     'name' => $this->user->name,
                     'email' => $this->user->email,
+                    'employee_id' => $this->user->employee_id,
+                    'department' => $this->user->department ? $this->user->department->name : null,
+                    'position' => $this->user->position ? $this->user->position->name : null,
                 ];
             }),
         ];

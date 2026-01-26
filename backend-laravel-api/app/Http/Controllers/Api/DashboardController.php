@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Attendance;
+use App\Models\Department;
 use App\Models\Leave;
+use App\Models\Position;
 use App\Models\Reimbursement;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -46,8 +48,8 @@ class DashboardController extends Controller
         return [
             'total_users' => User::count(),
             'total_active_users' => User::where('is_active', true)->count(),
-            'total_departments' => \App\Models\Department::count(),
-            'total_positions' => \App\Models\Position::count(),
+            'total_departments' => Department::count(),
+            'total_positions' => Position::count(),
             'today_attendance' => Attendance::whereDate('date', $today)->count(),
             'pending_leaves' => Leave::where('status', 'pending')->count(),
             'pending_reimbursements' => Reimbursement::where('status', 'pending')->count(),

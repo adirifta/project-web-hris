@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\ReimbursementController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EmployeeController;
+use App\Http\Controllers\Api\PayrollController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -111,6 +112,37 @@ Route::prefix('v1')->group(function () {
                 Route::put('/{id}/reject', [ReimbursementController::class, 'reject']);
                 Route::put('/{id}/mark-paid', [ReimbursementController::class, 'markAsPaid']);
                 Route::get('/user/{userId}', [ReimbursementController::class, 'userReimbursements']);
+            });
+        });
+
+        // Payrolls
+        Route::prefix('payrolls')->group(function () {
+            // Worker routes - hanya bisa melihat payroll mereka sendiri
+            Route::middleware('auth:sanctum')->group(function () {
+                Route::get('/my-payrolls', [PayrollController::class, 'myPayrolls']);
+                
+                // Download PDF slip
+                Route::get('/{id}/slip-pdf', [PayrollController::class, 'downloadSlip']);
+                Route::get('/{id}/slip-view', [PayrollController::class, 'viewSlip']);
+
+                // Keep existing JSON endpoint
+                Route::get('/{id}/slip', [PayrollController::class, 'slipData']);
+            });
+
+            // HR, Finance, Superadmin routes
+            Route::middleware(['auth:sanctum', 'role:hr,finance,superadmin'])->group(function () {
+                Route::get('/', [PayrollController::class, 'index']);
+                Route::post('/', [PayrollController::class, 'store']);
+                Route::get('/summary', [PayrollController::class, 'summary']);
+                Route::post('/generate/{userId}', [PayrollController::class, 'generateForUser']);
+
+                Route::prefix('{id}')->group(function () {
+                    Route::get('/', [PayrollController::class, 'show']);
+                    Route::put('/', [PayrollController::class, 'update']);
+                    Route::delete('/', [PayrollController::class, 'destroy']);
+                    Route::put('/approve', [PayrollController::class, 'approve']);
+                    Route::put('/mark-paid', [PayrollController::class, 'markAsPaid']);
+                });
             });
         });
 

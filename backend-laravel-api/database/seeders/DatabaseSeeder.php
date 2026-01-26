@@ -180,5 +180,7 @@ class DatabaseSeeder extends Seeder
                 'bank_name' => ['BCA', 'Mandiri', 'BNI', 'BRI'][rand(0, 3)],
             ]);
         }
+
+        $this->call(PayrollSeeder::class);
     }
 }

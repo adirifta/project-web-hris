@@ -30,13 +30,19 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+        $tokenObject = $user->createToken(
+            name: 'auth-token',
+            abilities: ['*'],
+            expiresAt: now()->addMinutes(120)
+        );
 
         return response()->json([
             'user' => new UserResource($user),
-            'token' => $token,
+            'token' => $tokenObject->plainTextToken,
             'token_type' => 'Bearer',
             'timezone' => 'Asia/Jakarta',
+            'expires_at' => $tokenObject->accessToken->expires_at->toDateTimeString(),
+            'expires_in_seconds' => 7200,
         ]);
     }
 

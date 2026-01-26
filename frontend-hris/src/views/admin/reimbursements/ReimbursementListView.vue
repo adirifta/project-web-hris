@@ -147,7 +147,7 @@
                   <template v-else-if="authStore.user?.role === 'finance'">
                     <template v-if="item.status === 'pending'">
                       <button
-                        @click="approveReimbursement(item.id)"
+                        @click="approveReimbursement(item)"
                         class="text-green-600 hover:text-green-900 mr-3"
                         title="Approve"
                       >
@@ -310,14 +310,30 @@
         </div>
       </div>
     </div>
+
+    <CustomConfirm
+      v-if="confirmDialog.visible"
+      :visible="confirmDialog.visible"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :icon="confirmDialog.icon"
+      :type="confirmDialog.type"
+      :confirm-label="confirmDialog.confirmLabel"
+      :cancel-label="confirmDialog.cancelLabel"
+      :leave-details="confirmDialog.leaveDetails"
+      @confirm="confirmDialog.onConfirm"
+      @cancel="confirmDialog.onCancel"
+      @close="confirmDialog.visible = false"
+    />
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
-import { useToast } from 'primevue/usetoast'
+import CustomConfirm from '@/components/customconfirm/ReimbursementConfirm.vue'
 import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/services/api'
 import dayjs from 'dayjs'
@@ -484,31 +500,66 @@ const submitNewReceipt = async () => {
   }
 }
 
-const approveReimbursement = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to approve this reimbursement?',
-    header: 'Confirm Approval',
-    icon: 'pi pi-check-circle',
-    accept: async () => {
-      try {
-        await api.put(`/reimbursements/${id}/approve`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Reimbursement approved',
-          life: 3000
-        })
-        fetchReimbursements()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to approve reimbursement',
-          life: 3000
-        })
-      }
+// State untuk confirm dialog
+const confirmDialog = reactive({
+  visible: false,
+  title: '',
+  message: '',
+  icon: 'pi pi-exclamation-triangle',
+  type: 'warning',
+  confirmLabel: 'Confirm',
+  cancelLabel: 'Cancel',
+  leaveDetails: null,
+  onConfirm: () => {},
+  onCancel: () => {},
+  currentLeaveId: null
+})
+
+// Approve
+const approveReimbursement = async (item) => {
+  confirmDialog.title = 'Confirm Approval'
+  confirmDialog.message = 'Are you sure you want to approve this reimbursement?'
+  confirmDialog.icon = 'pi pi-check-circle'
+  confirmDialog.type = 'success'
+  confirmDialog.confirmLabel = 'Approve'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentLeaveId = item.id
+
+  confirmDialog.leaveDetails = {
+    reimbursements: item.user?.name || 'Reimbursement',
+    type: item.type || '-',
+    dates: `${formatDate(item.date)}`,
+    amount: `${formatCurrency(item.amount)}`,
+    reason: item.reason || 'No reason provided',
+    type: item.type_label || item.type,
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/reimbursements/${item.id}/approve`)
+      toast.add({
+        severity: 'success',
+        summary: 'Approved',
+        detail: 'Reimbursement has been approved',
+        life: 3000
+      })
+      fetchReimbursements()
+    } catch (error) {
+      console.error('Error approving reimbursement:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to approve reimbursement',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Approval cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
 const rejectReimbursement = async (id) => {

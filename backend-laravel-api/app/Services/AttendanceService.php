@@ -17,6 +17,23 @@ class AttendanceService
         private AttendanceRepositoryInterface $attendanceRepository
     ) {}
 
+    public function getAttendances(array $filters, int $perPage = 15): LengthAwarePaginator {
+        return Attendance::with('user')
+            ->when(! empty($filters['date']), fn ($q) =>
+                $q->whereDate('date', $filters['date'])
+            )
+            ->when(! empty($filters['department_id']), fn ($q) =>
+                $q->whereHas('user', fn ($u) =>
+                    $u->where('department_id', $filters['department_id'])
+                )
+            )
+            ->when(! empty($filters['status']), fn ($q) =>
+                $q->where('status', $filters['status'])
+            )
+            ->orderBy('date', 'desc')
+            ->paginate($perPage);
+    }
+
     public function checkIn(User $user, array $data): Attendance
     {
         // Set timezone ke Indonesia
@@ -41,7 +58,7 @@ class AttendanceService
         $officeStartTime = strtotime('09:00:00');
 
         if ($checkInTime > $officeStartTime) {
-            $lateMinutes = ($checkInTime - $officeStartTime) / 60; // Convert to minutes
+            $lateMinutes = ($checkInTime - $officeStartTime) / 60;
         }
 
         $attendanceData = [
@@ -104,8 +121,12 @@ class AttendanceService
         $query = Attendance::where('user_id', $userId);
 
         if (isset($filters['month'])) {
+            // Ganti DATE_FORMAT dengan query yang compatible
             $month = $filters['month'];
-            $query->whereRaw("DATE_FORMAT(date, '%Y-%m') = ?", [$month]);
+            [$year, $monthNum] = explode('-', $month);
+
+            $query->whereYear('date', $year)
+                ->whereMonth('date', $monthNum);
         }
 
         if (isset($filters['start_date']) && isset($filters['end_date'])) {
@@ -125,8 +146,12 @@ class AttendanceService
             $month = date('Y-m');
         }
 
+        // Parse tahun dan bulan
+        [$year, $monthNum] = explode('-', $month);
+
         $attendances = Attendance::where('user_id', $userId)
-            ->whereRaw("DATE_FORMAT(date, '%Y-%m') = ?", [$month])
+            ->whereYear('date', $year)
+            ->whereMonth('date', $monthNum)
             ->orderBy('date', 'asc')
             ->get();
 

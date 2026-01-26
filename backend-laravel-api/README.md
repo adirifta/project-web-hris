@@ -11,4 +11,12 @@
     php artisan vendor:publish --provider="Laravel\Sanctum\SanctumServiceProvider"
     php artisan vendor:publish --provider="Spatie\Permission\PermissionServiceProvider"
     php artisan migrate
+    composer require barryvdh/laravel-dompdf
+    php artisan vendor:publish --provider="Barryvdh\DomPDF\ServiceProvider"
    ```
+
+
+### Feature Testing
+```bash
+php artisan test --coverage-html coverage
+```
