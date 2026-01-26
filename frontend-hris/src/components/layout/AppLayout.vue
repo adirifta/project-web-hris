@@ -204,7 +204,8 @@ const pageTitle = computed(() => {
     SuperadminDashboard: 'Superadmin Dashboard',
     HRDashboard: 'HR Dashboard',
     FinanceDashboard: 'Finance Dashboard',
-    WorkerDashboard: 'Worker Dashboard'
+    WorkerDashboard: 'Worker Dashboard',
+    Payroll: 'Payroll'
   }
   return titles[routeName] || 'HRIS'
 })
@@ -224,7 +225,8 @@ const pageDescription = computed(() => {
     SuperadminDashboard: 'Dashboard Super Administrator',
     HRDashboard: 'Dashboard Human Resources',
     FinanceDashboard: 'Dashboard Finance',
-    WorkerDashboard: 'Dashboard Worker'
+    WorkerDashboard: 'Dashboard Worker',
+    Payroll: 'Kelola data penggajian karyawan'
   }
   return descriptions[routeName] || ''
 })

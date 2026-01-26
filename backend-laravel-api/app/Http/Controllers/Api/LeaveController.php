@@ -20,15 +20,16 @@ class LeaveController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $leaves = $this->leaveService->getAllLeaves($request->all());
+        $filters = $request->only(['status', 'type', 'start_date', 'end_date']);
+
+        $leaves = $this->leaveService->getAllLeaves($filters);
 
         return response()->json([
             'data' => LeaveResource::collection($leaves),
             'meta' => [
+                'current_page' => $leaves->currentPage(),
                 'total' => $leaves->total(),
                 'per_page' => $leaves->perPage(),
-                'current_page' => $leaves->currentPage(),
-                'last_page' => $leaves->lastPage(),
             ]
         ]);
     }
@@ -44,10 +45,15 @@ class LeaveController extends Controller
         ], 201);
     }
 
-    public function myLeaves(Request $request): JsonResponse
+     public function myLeaves(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $leaves = $this->leaveService->getUserLeaves($user->id);
+
+        // Tambahkan parameter filter dari request
+        $filters = $request->only(['status', 'type', 'start_date', 'end_date']);
+
+        // Panggil service dengan filter
+        $leaves = $this->leaveService->getUserLeaves($user->id, $filters);
 
         return response()->json([
             'data' => LeaveResource::collection($leaves)
@@ -138,14 +144,12 @@ class LeaveController extends Controller
         ]);
     }
 
-    public function pendingLeaves(): JsonResponse
+    public function pendingLeaves(Request $request): JsonResponse
     {
-        $user = Auth::user();
-        if (!$user->isHR() && !$user->isSuperAdmin()) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
+        $filters = $request->only(['type', 'start_date', 'end_date']);
+        $filters['status'] = 'pending';
 
-        $leaves = $this->leaveService->getPendingLeaves();
+        $leaves = $this->leaveService->getAllLeaves($filters);
 
         return response()->json([
             'data' => LeaveResource::collection($leaves)

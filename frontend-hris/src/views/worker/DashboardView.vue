@@ -12,7 +12,7 @@
       </div>
 
       <!-- Stats Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <div class="card">
           <div class="flex items-center">
             <div class="p-3 rounded-full bg-blue-100 text-blue-600">
@@ -33,18 +33,6 @@
             <div class="ml-4">
               <p class="text-sm text-gray-600">On Leave Today</p>
               <p class="text-2xl font-bold">{{ stats.onLeaveToday || 0 }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
-              <i class="pi pi-clock text-xl"></i>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm text-gray-600">Pending Approvals</p>
-              <p class="text-2xl font-bold">{{ stats.pendingApprovals || 0 }}</p>
             </div>
           </div>
         </div>

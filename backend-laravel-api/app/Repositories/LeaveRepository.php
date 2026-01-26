@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Interfaces\LeaveRepositoryInterface;
 use App\Models\Leave;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -19,6 +20,44 @@ class LeaveRepository implements LeaveRepositoryInterface
         return Leave::with(['user', 'approver'])
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
+    }
+
+    public function getFilteredLeaves(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = Leave::with(['user', 'approver']);
+
+        // Filter by status
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        // Filter by type
+        if (!empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
+
+        // Filter by date range
+        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
+
+            $query->where(function($q) use ($startDate, $endDate) {
+                $q->whereBetween('start_date', [$startDate, $endDate])
+                  ->orWhereBetween('end_date', [$startDate, $endDate])
+                  ->orWhere(function($subQ) use ($startDate, $endDate) {
+                      $subQ->where('start_date', '<=', $startDate)
+                           ->where('end_date', '>=', $endDate);
+                  });
+            });
+        } elseif (!empty($filters['start_date'])) {
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $query->where('start_date', '>=', $startDate);
+        } elseif (!empty($filters['end_date'])) {
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
+            $query->where('end_date', '<=', $endDate);
+        }
+
+        return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
     public function findById(int $id): ?Leave
@@ -49,6 +88,82 @@ class LeaveRepository implements LeaveRepositoryInterface
             ->with('approver')
             ->orderBy('created_at', 'desc')
             ->get();
+    }
+
+    public function getUserLeavesWithFilters(int $userId, array $filters = []): Collection
+    {
+        $query = Leave::where('user_id', $userId)->with('approver');
+
+        // Filter by status
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        // Filter by type
+        if (!empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
+
+        // Filter by date range
+        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
+
+            $query->where(function($q) use ($startDate, $endDate) {
+                $q->whereBetween('start_date', [$startDate, $endDate])
+                  ->orWhereBetween('end_date', [$startDate, $endDate])
+                  ->orWhere(function($subQ) use ($startDate, $endDate) {
+                      $subQ->where('start_date', '<=', $startDate)
+                           ->where('end_date', '>=', $endDate);
+                  });
+            });
+        } elseif (!empty($filters['start_date'])) {
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $query->where('start_date', '>=', $startDate);
+        } elseif (!empty($filters['end_date'])) {
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
+            $query->where('end_date', '<=', $endDate);
+        }
+
+        return $query->orderBy('created_at', 'desc')->get();
+    }
+
+    public function getPaginatedUserLeaves(int $userId, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        $query = Leave::where('user_id', $userId)->with('approver');
+
+        // Filter by status
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        // Filter by type
+        if (!empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
+
+        // Filter by date range
+        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
+
+            $query->where(function($q) use ($startDate, $endDate) {
+                $q->whereBetween('start_date', [$startDate, $endDate])
+                  ->orWhereBetween('end_date', [$startDate, $endDate])
+                  ->orWhere(function($subQ) use ($startDate, $endDate) {
+                      $subQ->where('start_date', '<=', $startDate)
+                           ->where('end_date', '>=', $endDate);
+                  });
+            });
+        } elseif (!empty($filters['start_date'])) {
+            $startDate = Carbon::parse($filters['start_date'])->startOfDay();
+            $query->where('start_date', '>=', $startDate);
+        } elseif (!empty($filters['end_date'])) {
+            $endDate = Carbon::parse($filters['end_date'])->endOfDay();
+            $query->where('end_date', '<=', $endDate);
+        }
+
+        return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 
     public function getPendingLeaves(): Collection

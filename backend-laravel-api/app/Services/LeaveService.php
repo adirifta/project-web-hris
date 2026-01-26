@@ -19,21 +19,21 @@ class LeaveService
 
     public function getAllLeaves(array $filters = [])
     {
-        $query = Leave::with(['user', 'approver']);
+        return $this->leaveRepository->getFilteredLeaves($filters, 15);
+    }
 
-        if (isset($filters['status'])) {
-            $query->where('status', $filters['status']);
+    public function getUserLeaves(int $userId, array $filters = [])
+    {
+        if (!empty($filters)) {
+            return $this->leaveRepository->getUserLeavesWithFilters($userId, $filters);
         }
 
-        if (isset($filters['type'])) {
-            $query->where('type', $filters['type']);
-        }
+        return $this->leaveRepository->getUserLeaves($userId);
+    }
 
-        if (isset($filters['start_date']) && isset($filters['end_date'])) {
-            $query->whereBetween('start_date', [$filters['start_date'], $filters['end_date']]);
-        }
-
-        return $query->orderBy('created_at', 'desc')->paginate(15);
+    public function getPaginatedUserLeaves(int $userId, array $filters = [], int $perPage = 15)
+    {
+        return $this->leaveRepository->getPaginatedUserLeaves($userId, $filters, $perPage);
     }
 
     public function getLeaveById(int $id): ?Leave
@@ -41,9 +41,6 @@ class LeaveService
         return $this->leaveRepository->findById($id);
     }
 
-    /**
-     * @throws ValidationException
-     */
     public function createLeave(User $user, array $data): Leave
     {
         Log::info('Creating leave with data: ', $data);
@@ -130,11 +127,6 @@ class LeaveService
         return $this->leaveRepository->update($leaveId, [
             'status' => 'cancelled',
         ]);
-    }
-
-    public function getUserLeaves(int $userId)
-    {
-        return $this->leaveRepository->getUserLeaves($userId);
     }
 
     public function getPendingLeaves()

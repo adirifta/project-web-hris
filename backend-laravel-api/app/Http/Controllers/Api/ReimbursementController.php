@@ -58,7 +58,10 @@ class ReimbursementController extends Controller
     public function myReimbursements(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $reimbursements = $this->reimbursementService->getUserReimbursements($user->id);
+
+        $filters = $request->only(['status', 'type', 'start_date', 'end_date']);
+
+        $reimbursements = $this->reimbursementService->getUserReimbursements($user->id, $filters);
 
         return response()->json([
             'data' => ReimbursementResource::collection($reimbursements)

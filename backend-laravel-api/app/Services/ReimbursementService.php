@@ -165,9 +165,18 @@ class ReimbursementService
         return $this->reimbursementRepository->updateReceipt($reimbursementId, $receiptPath);
     }
 
-    public function getUserReimbursements(int $userId)
+    public function getUserReimbursements(int $userId, array $filters = [])
     {
+        if (!empty($filters)) {
+            return $this->reimbursementRepository->getUserReimbursementsWithFilters($userId, $filters);
+        }
+
         return $this->reimbursementRepository->getUserReimbursements($userId);
+    }
+
+    public function getPaginatedUserReimbursements(int $userId, array $filters = [], int $perPage = 15)
+    {
+        return $this->reimbursementRepository->getPaginatedUserReimbursements($userId, $filters, $perPage);
     }
 
     public function getPendingReimbursements()

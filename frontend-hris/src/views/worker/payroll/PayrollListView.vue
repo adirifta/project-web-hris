@@ -1,81 +1,19 @@
 <template>
   <AppLayout>
     <div class="p-6">
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl font-bold text-gray-800">
-          {{ authStore.user?.role === 'worker' ? 'My Payroll' : 'Payroll Management' }}
-        </h1>
-        <div class="flex space-x-3">
-          <button
-            v-if="canCreatePayroll"
-            @click="showGenerateModal = true"
-            class="btn-primary flex items-center"
-          >
-            <i class="pi pi-plus mr-2"></i>
-            Generate Payroll
-          </button>
-          <button
-            v-if="canCreatePayroll"
-            @click="showAddModal = true"
-            class="btn-secondary flex items-center"
-          >
-            <i class="pi pi-file-edit mr-2"></i>
-            Manual Entry
-          </button>
-          <!-- <button
-            @click="exportToExcel"
-            class="btn-secondary flex items-center"
-          >
-            <i class="pi pi-file-excel mr-2"></i>
-            Export Excel
-          </button> -->
-        </div>
-      </div>
-
       <!-- Summary Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <div class="bg-white p-6 rounded-lg shadow">
           <div class="flex items-center">
             <div class="p-3 rounded-full bg-blue-100 text-blue-600">
               <i class="pi pi-money-bill text-xl"></i>
             </div>
+
             <div class="ml-4">
               <p class="text-sm text-gray-600">Total Payroll</p>
-              <p class="text-2xl font-bold">{{ formatCurrency(summary.total_net_salary || 0) }}</p>
-            </div>
-          </div>
-        </div>
-        <div class="bg-white p-6 rounded-lg shadow">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-green-100 text-green-600">
-              <i class="pi pi-check-circle text-xl"></i>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm text-gray-600">Paid</p>
-              <p class="text-2xl font-bold">{{ summary.status_counts?.paid || 0 }}</p>
-            </div>
-          </div>
-        </div>
-        <div class="bg-white p-6 rounded-lg shadow">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
-              <i class="pi pi-clock text-xl"></i>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm text-gray-600">Pending</p>
-              <p class="text-2xl font-bold">{{ summary.status_counts?.pending || 0 }}</p>
-            </div>
-          </div>
-        </div>
-        <div class="bg-white p-6 rounded-lg shadow">
-          <div class="flex items-center">
-            <div class="p-3 rounded-full bg-red-100 text-red-600">
-              <i class="pi pi-times-circle text-xl"></i>
-            </div>
-            <div class="ml-4">
-              <p class="text-sm text-gray-600">Draft</p>
-              <p class="text-2xl font-bold">{{ summary.status_counts?.draft || 0 }}</p>
+              <p class="text-2xl font-bold">
+                {{ formatCurrencyIDR(totalNetSalary) }}
+              </p>
             </div>
           </div>
         </div>
@@ -83,7 +21,7 @@
 
       <!-- Filters -->
       <div class="bg-white p-4 rounded-lg shadow mb-6">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="form-label">Period</label>
             <input
@@ -92,17 +30,6 @@
               class="form-input"
               @change="fetchPayrolls"
             />
-          </div>
-          <div>
-            <label class="form-label">Status</label>
-            <select v-model="filters.status" class="form-input" @change="fetchPayrolls">
-              <option value="">All Status</option>
-              <option value="draft">Draft</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="paid">Paid</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
           </div>
           <div v-if="!isWorker">
             <label class="form-label">Employee</label>
@@ -158,7 +85,7 @@
                   Status
                 </th>
                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
+                  Slip Gaji
                 </th>
               </tr>
             </thead>
@@ -190,11 +117,11 @@
                   Rp {{ formatCurrency(payroll.allowances) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  Rp {{ formatCurrency(payroll.total_deductions) }}
+                  {{ formatCurrencyIDR(payroll.total_deductions) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span class="font-bold text-green-700">
-                    Rp {{ formatCurrency(payroll.net_salary) }}
+                    {{ formatCurrencyIDR(payroll.net_salary) }}
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -204,43 +131,11 @@
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <button
-                    @click="viewPayroll(payroll.id)"
-                    class="text-primary-600 hover:text-primary-900 mr-3"
-                    title="View Details"
+                    @click="downloadSlip(payroll.id)"
+                    class="btn-primary flex items-center mr-2"
                   >
-                    <i class="pi pi-eye"></i>
-                  </button>
-                  <button
-                    v-if="canEditPayroll(payroll)"
-                    @click="editPayroll(payroll)"
-                    class="text-yellow-600 hover:text-yellow-900 mr-3"
-                    title="Edit"
-                  >
-                    <i class="pi pi-pencil"></i>
-                  </button>
-                  <button
-                    v-if="canApprovePayroll(payroll)"
-                    @click="approvePayroll(payroll.id)"
-                    class="text-green-600 hover:text-green-900 mr-3"
-                    title="Approve"
-                  >
-                    <i class="pi pi-check"></i>
-                  </button>
-                  <button
-                    v-if="canMarkAsPaid(payroll)"
-                    @click="markAsPaid(payroll.id)"
-                    class="text-blue-600 hover:text-blue-900 mr-3"
-                    title="Mark as Paid"
-                  >
-                    <i class="pi pi-money-bill"></i>
-                  </button>
-                  <button
-                    v-if="canDeletePayroll(payroll)"
-                    @click="deletePayroll(payroll.id)"
-                    class="text-red-600 hover:text-red-900"
-                    title="Delete"
-                  >
-                    <i class="pi pi-trash"></i>
+                    <i class="pi pi-download mr-2"></i>
+                    Download PDF
                   </button>
                 </td>
               </tr>
@@ -659,14 +554,30 @@
         </div>
       </div>
     </div>
+
+    <CustomConfirm
+      v-if="confirmDialog.visible"
+      :visible="confirmDialog.visible"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :icon="confirmDialog.icon"
+      :type="confirmDialog.type"
+      :confirm-label="confirmDialog.confirmLabel"
+      :cancel-label="confirmDialog.cancelLabel"
+      :payroll-details="confirmDialog.payrollDetails"
+      @confirm="confirmDialog.onConfirm"
+      @cancel="confirmDialog.onCancel"
+      @close="confirmDialog.visible = false"
+    />
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
-import { useToast } from 'primevue/usetoast'
+import CustomConfirm from '@/components/customconfirm/PayrollConfirm.vue'
 import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/services/api'
 import dayjs from 'dayjs'
@@ -694,7 +605,7 @@ const summary = ref({})
 // Filters
 const filters = reactive({
   month: dayjs().format('YYYY-MM'),
-  status: '',
+  status: 'paid',
   user_id: ''
 })
 
@@ -858,85 +769,153 @@ const generatePayroll = async () => {
   }
 }
 
-const approvePayroll = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to approve this payroll?',
-    header: 'Confirm Approval',
-    icon: 'pi pi-check-circle',
-    accept: async () => {
-      try {
-        await api.put(`/payrolls/${id}/approve`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Payroll approved successfully',
-          life: 3000
-        })
-        fetchPayrolls()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to approve payroll',
-          life: 3000
-        })
-      }
+// State untuk confirm dialog
+const confirmDialog = reactive({
+  visible: false,
+  title: '',
+  message: '',
+  icon: 'pi pi-exclamation-triangle',
+  type: 'warning',
+  confirmLabel: 'Confirm',
+  cancelLabel: 'Cancel',
+  payrollDetails: null,
+  onConfirm: () => {},
+  onCancel: () => {},
+  currentPayrollId: null
+})
+
+const approvePayroll = async (payroll) => {
+  confirmDialog.title = 'Approve Payroll'
+  confirmDialog.message = 'Are you sure you want to approve this payroll?'
+  confirmDialog.icon = 'pi pi-check-circle'
+  confirmDialog.type = 'success'
+  confirmDialog.confirmLabel = 'Approve'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentPayrollId = payroll.id
+
+  console.log('Approving payroll ID:', payroll.id)
+
+  confirmDialog.payrollDetails = {
+    payroll_number: payroll.payroll_number ?? '-',
+    employee_name: payroll.user?.name ?? '-',
+    period: payroll.period_formatted ?? '-',
+    net_salary: payroll.net_salary ?? 0
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/payrolls/${payroll.id}/approve`)
+      toast.add({
+        severity: 'success',
+        summary: 'Approved',
+        detail: 'Payroll approved successfully',
+        life: 3000
+      })
+      fetchPayrolls()
+    } catch (error) {
+      console.error('Error approving payroll:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to approve payroll',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Approval cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
-const markAsPaid = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to mark this payroll as paid?',
-    header: 'Confirm Payment',
-    icon: 'pi pi-money-bill',
-    accept: async () => {
-      try {
-        await api.put(`/payrolls/${id}/mark-paid`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Payroll marked as paid successfully',
-          life: 3000
-        })
-        fetchPayrolls()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to mark as paid',
-          life: 3000
-        })
-      }
+const markAsPaid = async (payroll) => {
+  confirmDialog.title = 'Confirm Payment'
+  confirmDialog.message = 'Are you sure you want to mark this payroll as paid?'
+  confirmDialog.icon = 'pi pi-money-bill'
+  confirmDialog.type = 'info'
+  confirmDialog.confirmLabel = 'Pay'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentPayrollId = payroll.id
+
+  confirmDialog.payrollDetails = {
+    payroll_number: payroll.payroll_number ?? '-',
+    employee_name: payroll.user?.name ?? '-',
+    period: payroll.period_formatted ?? '-',
+    net_salary: payroll.net_salary ?? 0
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/payrolls/${payroll.id}/mark-paid`)
+      toast.add({
+        severity: 'success',
+        summary: 'Success',
+        detail: 'Payroll marked as paid successfully',
+        life: 3000
+      })
+      fetchPayrolls()
+    } catch (error) {
+      console.error('Error marking as paid:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to mark as paid',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Mark as paid cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
-const deletePayroll = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to delete this payroll? This action cannot be undone.',
-    header: 'Confirm Delete',
-    icon: 'pi pi-exclamation-triangle',
-    accept: async () => {
-      try {
-        await api.delete(`/payrolls/${id}`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Payroll deleted successfully',
-          life: 3000
-        })
-        fetchPayrolls()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to delete payroll',
-          life: 3000
-        })
-      }
+const deletePayroll = async (payroll) => {
+  confirmDialog.title = 'Confirm Delete'
+  confirmDialog.message = 'Are you sure you want to delete this payroll? This action cannot be undone.'
+  confirmDialog.icon = 'pi pi-trash'
+  confirmDialog.type = 'danger'
+  confirmDialog.confirmLabel = 'Delete'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentPayrollId = payroll.id
+
+  confirmDialog.payrollDetails = {
+    payroll_number: payroll.payroll_number ?? '-',
+    employee_name: payroll.user?.name ?? '-',
+    period: payroll.period_formatted ?? '-',
+    net_salary: payroll.net_salary ?? 0
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.delete(`/payrolls/${payroll.id}`)
+      toast.add({
+        severity: 'success',
+        summary: 'Deleted',
+        detail: 'Payroll deleted successfully',
+        life: 3000
+      })
+      fetchPayrolls()
+    } catch (error) {
+      console.error('Error deleting payroll:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to delete payroll',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Delete cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
 const viewPayroll = async (id) => {
@@ -1155,10 +1134,25 @@ const formatCurrency = (amount) => {
   return new Intl.NumberFormat('id-ID').format(amount)
 }
 
+const formatCurrencyIDR = (amount) => {
+  if (amount == null) return '0'
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0
+  }).format(amount)
+}
+
 const formatDate = (date) => {
   if (!date) return '-'
   return dayjs(date).format('DD MMM YYYY')
 }
+
+const totalNetSalary = computed(() => {
+  return payrolls.value.reduce((total, payroll) => {
+    return total + (Number(payroll.net_salary) || 0)
+  }, 0)
+})
 
 const getStatusClass = (status) => {
   const classes = {

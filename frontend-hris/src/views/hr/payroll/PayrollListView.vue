@@ -190,11 +190,11 @@
                   Rp {{ formatCurrency(payroll.allowances) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  Rp {{ formatCurrency(payroll.total_deductions) }}
+                  Rp {{ formatCurrencyIDR(payroll.total_deductions) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span class="font-bold text-green-700">
-                    Rp {{ formatCurrency(payroll.net_salary) }}
+                    Rp {{ formatCurrencyIDR(payroll.net_salary) }}
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -220,7 +220,7 @@
                   </button>
                   <button
                     v-if="canApprovePayroll(payroll)"
-                    @click="approvePayroll(payroll.id)"
+                    @click="approvePayroll(payroll)"
                     class="text-green-600 hover:text-green-900 mr-3"
                     title="Approve"
                   >
@@ -228,7 +228,7 @@
                   </button>
                   <button
                     v-if="canMarkAsPaid(payroll)"
-                    @click="markAsPaid(payroll.id)"
+                    @click="markAsPaid(payroll)"
                     class="text-blue-600 hover:text-blue-900 mr-3"
                     title="Mark as Paid"
                   >
@@ -236,7 +236,7 @@
                   </button>
                   <button
                     v-if="canDeletePayroll(payroll)"
-                    @click="deletePayroll(payroll.id)"
+                    @click="deletePayroll(payroll)"
                     class="text-red-600 hover:text-red-900"
                     title="Delete"
                   >
@@ -659,14 +659,30 @@
         </div>
       </div>
     </div>
+
+    <CustomConfirm
+      v-if="confirmDialog.visible"
+      :visible="confirmDialog.visible"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :icon="confirmDialog.icon"
+      :type="confirmDialog.type"
+      :confirm-label="confirmDialog.confirmLabel"
+      :cancel-label="confirmDialog.cancelLabel"
+      :payroll-details="confirmDialog.payrollDetails"
+      @confirm="confirmDialog.onConfirm"
+      @cancel="confirmDialog.onCancel"
+      @close="confirmDialog.visible = false"
+    />
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
-import { useToast } from 'primevue/usetoast'
+import CustomConfirm from '@/components/customconfirm/PayrollConfirm.vue'
 import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import api from '@/services/api'
 import dayjs from 'dayjs'
@@ -858,85 +874,153 @@ const generatePayroll = async () => {
   }
 }
 
-const approvePayroll = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to approve this payroll?',
-    header: 'Confirm Approval',
-    icon: 'pi pi-check-circle',
-    accept: async () => {
-      try {
-        await api.put(`/payrolls/${id}/approve`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Payroll approved successfully',
-          life: 3000
-        })
-        fetchPayrolls()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to approve payroll',
-          life: 3000
-        })
-      }
+// State untuk confirm dialog
+const confirmDialog = reactive({
+  visible: false,
+  title: '',
+  message: '',
+  icon: 'pi pi-exclamation-triangle',
+  type: 'warning',
+  confirmLabel: 'Confirm',
+  cancelLabel: 'Cancel',
+  payrollDetails: null,
+  onConfirm: () => {},
+  onCancel: () => {},
+  currentPayrollId: null
+})
+
+const approvePayroll = async (payroll) => {
+  confirmDialog.title = 'Approve Payroll'
+  confirmDialog.message = 'Are you sure you want to approve this payroll?'
+  confirmDialog.icon = 'pi pi-check-circle'
+  confirmDialog.type = 'success'
+  confirmDialog.confirmLabel = 'Approve'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentPayrollId = payroll.id
+
+  console.log('Approving payroll ID:', payroll.id)
+
+  confirmDialog.payrollDetails = {
+    payroll_number: payroll.payroll_number ?? '-',
+    employee_name: payroll.user?.name ?? '-',
+    period: payroll.period_formatted ?? '-',
+    net_salary: payroll.net_salary ?? 0
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/payrolls/${payroll.id}/approve`)
+      toast.add({
+        severity: 'success',
+        summary: 'Approved',
+        detail: 'Payroll approved successfully',
+        life: 3000
+      })
+      fetchPayrolls()
+    } catch (error) {
+      console.error('Error approving payroll:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to approve payroll',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Approval cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
-const markAsPaid = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to mark this payroll as paid?',
-    header: 'Confirm Payment',
-    icon: 'pi pi-money-bill',
-    accept: async () => {
-      try {
-        await api.put(`/payrolls/${id}/mark-paid`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Payroll marked as paid successfully',
-          life: 3000
-        })
-        fetchPayrolls()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to mark as paid',
-          life: 3000
-        })
-      }
+const markAsPaid = async (payroll) => {
+  confirmDialog.title = 'Confirm Payment'
+  confirmDialog.message = 'Are you sure you want to mark this payroll as paid?'
+  confirmDialog.icon = 'pi pi-money-bill'
+  confirmDialog.type = 'info'
+  confirmDialog.confirmLabel = 'Pay'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentPayrollId = payroll.id
+
+  confirmDialog.payrollDetails = {
+    payroll_number: payroll.payroll_number ?? '-',
+    employee_name: payroll.user?.name ?? '-',
+    period: payroll.period_formatted ?? '-',
+    net_salary: payroll.net_salary ?? 0
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.put(`/payrolls/${payroll.id}/mark-paid`)
+      toast.add({
+        severity: 'success',
+        summary: 'Success',
+        detail: 'Payroll marked as paid successfully',
+        life: 3000
+      })
+      fetchPayrolls()
+    } catch (error) {
+      console.error('Error marking as paid:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to mark as paid',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Mark as paid cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
-const deletePayroll = async (id) => {
-  confirm.require({
-    message: 'Are you sure you want to delete this payroll? This action cannot be undone.',
-    header: 'Confirm Delete',
-    icon: 'pi pi-exclamation-triangle',
-    accept: async () => {
-      try {
-        await api.delete(`/payrolls/${id}`)
-        toast.add({
-          severity: 'success',
-          summary: 'Success',
-          detail: 'Payroll deleted successfully',
-          life: 3000
-        })
-        fetchPayrolls()
-      } catch (error) {
-        toast.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'Failed to delete payroll',
-          life: 3000
-        })
-      }
+const deletePayroll = async (payroll) => {
+  confirmDialog.title = 'Confirm Delete'
+  confirmDialog.message = 'Are you sure you want to delete this payroll? This action cannot be undone.'
+  confirmDialog.icon = 'pi pi-trash'
+  confirmDialog.type = 'danger'
+  confirmDialog.confirmLabel = 'Delete'
+  confirmDialog.cancelLabel = 'Cancel'
+  confirmDialog.currentPayrollId = payroll.id
+
+  confirmDialog.payrollDetails = {
+    payroll_number: payroll.payroll_number ?? '-',
+    employee_name: payroll.user?.name ?? '-',
+    period: payroll.period_formatted ?? '-',
+    net_salary: payroll.net_salary ?? 0
+  }
+
+  confirmDialog.onConfirm = async () => {
+    try {
+      await api.delete(`/payrolls/${payroll.id}`)
+      toast.add({
+        severity: 'success',
+        summary: 'Deleted',
+        detail: 'Payroll deleted successfully',
+        life: 3000
+      })
+      fetchPayrolls()
+    } catch (error) {
+      console.error('Error deleting payroll:', error)
+      toast.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error.response?.data?.message || 'Failed to delete payroll',
+        life: 3000
+      })
     }
-  })
+  }
+
+  confirmDialog.onCancel = () => {
+    console.log('Delete cancelled')
+  }
+
+  confirmDialog.visible = true
 }
 
 const viewPayroll = async (id) => {
@@ -1153,6 +1237,15 @@ const calculateNetSalary = () => {
 const formatCurrency = (amount) => {
   if (!amount && amount !== 0) return '0'
   return new Intl.NumberFormat('id-ID').format(amount)
+}
+
+const formatCurrencyIDR = (amount) => {
+  if (amount == null) return '0'
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0
+  }).format(amount)
 }
 
 const formatDate = (date) => {

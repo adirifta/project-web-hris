@@ -120,7 +120,7 @@ Route::prefix('v1')->group(function () {
             // Worker routes - hanya bisa melihat payroll mereka sendiri
             Route::middleware('auth:sanctum')->group(function () {
                 Route::get('/my-payrolls', [PayrollController::class, 'myPayrolls']);
-                
+
                 // Download PDF slip
                 Route::get('/{id}/slip-pdf', [PayrollController::class, 'downloadSlip']);
                 Route::get('/{id}/slip-view', [PayrollController::class, 'viewSlip']);
